@@ -92,6 +92,8 @@ const en: D = {
   'dr.debug': 'Calculation log (debug)',
   'dr.debugHint': 'ActualDepth = ToolLength + DrillingRodTotal + MainRodLength - FloorHeight; IsValid only when ActualDepth >= TargetDepth and the Main Rod rule holds',
   'issue.VALIDATION_FAILED': 'The final validation (ActualDepth >= TargetDepth and Main Rod rule) rejected the proposed plan, so it is not shown.',
+  'dr.col.sumString': 'Total string in the hole (tool + rods + Main Rod used)',
+  'dr.col.tool': 'Sampling / test tool',
 }
 
 const vi: D = {
@@ -184,5 +186,7 @@ const vi: D = {
   'dr.debug': 'Nhật ký tính toán (debug)',
   'dr.debugHint': 'ActualDepth = ToolLength + DrillingRodTotal + MainRodLength - FloorHeight; IsValid chỉ đúng khi ActualDepth >= TargetDepth và đúng quy tắc cần chủ lực',
   'issue.VALIDATION_FAILED': 'Bước kiểm tra cuối (ActualDepth >= TargetDepth và quy tắc cần chủ lực) đã loại phương án đề xuất nên không hiển thị.',
+  'dr.col.sumString': 'Tổng bộ cần xuống hố (thiết bị + cần khoan + cần chủ lực dùng)',
+  'dr.col.tool': 'Thiết bị lấy mẫu / thí nghiệm',
 }
 export const DICT: Record<Lang, D> = { en, vi }

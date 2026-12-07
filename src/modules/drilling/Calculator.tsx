@@ -99,7 +99,7 @@ export default function Calculator() {
   const doPdf = () => exportPdf(`HAIC – ${titleOf()}`, [
     { heading: t('dr.A'), lines: summaryLines },
     { heading: t('dr.B'), lines: res.steps.map((s) => `${t(s.key)}: ${s.formula} = ${typeof s.value === 'number' ? fmt(s.value, 4) : s.value}`) },
-    { heading: t('dr.C'), lines: sel && res.ok ? [...sel.items.map((i) => `${i.name}: ${i.length} m × ${i.qty} = ${fmt(i.length * i.qty, 4)} m`), `${t('dr.mainRodExt')}: ${fmt(sel.extension, 4)} m (${cfg.mainRod.length} m ${t('dr.available')})`] : [t('dr.noValid')] },
+    { heading: t('dr.C'), lines: sel && res.ok ? [`${res.equipment.name} (${t(`dr.kind.${form.kind}`)}): ${fmt(res.equipment.physicalLength, 4)} m × 1`, ...sel.items.map((i) => `${i.name}: ${i.length} m × ${i.qty} = ${fmt(i.length * i.qty, 4)} m`), `${t('dr.mainRodExt')}: ${fmt(sel.extension, 4)} m (${cfg.mainRod.length} m ${t('dr.available')})`] : [t('dr.noValid')] },
     { heading: t('dr.D'), lines: [`${t('dr.r.status')}: ${t(`status.${res.status}`)}`, `${t('dr.r.rodTotal')}: ${fmt(sel?.rodTotal, 4)} m`, `${t('dr.r.ext')}: ${fmt(sel?.extension, 4)} m`, `${t('dr.r.stickUp')}: ${fmt(res.stickUp, 4)} m`, ...res.issues.map((i) => '- ' + issueText(t, i))] },
   ], res.ok ? lightSvg : null, 'haic-drilling')
 
@@ -111,6 +111,8 @@ export default function Calculator() {
       <table><thead><tr><th>{t('dr.col.no')}</th><th>{t('dr.col.equipment')}</th><th className="num">{t('dr.col.length')}</th><th className="num">{t('dr.col.qty')}</th><th className="num">{t('dr.col.total')}</th></tr></thead><tbody>
         {a.items.map((i, k) => <tr key={i.rodId}><td>{k + 1}</td><td>{i.name}</td><td className="num">{fmt(i.length)}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.length * i.qty, 4)}</td></tr>)}
         <tr><td>{a.items.length + 1}</td><td>{t('dr.mainRodExt')}</td><td className="num">{fmt(cfg.mainRod.length)} {t('dr.available')}</td><td className="num">1</td><td className="num">{fmt(a.extension, 4)} {t('dr.used')}</td></tr>
+        <tr style={{ background: 'var(--info-bg)' }}><td>{a.items.length + 2}</td><td><b>{res.equipment.name}</b> <span className="badge info">{t('dr.col.tool')}</span></td><td className="num">{fmt(res.equipment.physicalLength)}</td><td className="num">1</td><td className="num">{fmt(res.equipment.physicalLength, 4)}</td></tr>
+        <tr style={{ fontWeight: 700 }}><td colSpan={4}>{t('dr.col.sumString')}</td><td className="num">{fmt(res.equipment.physicalLength + a.rodTotal + a.extension, 4)}</td></tr>
       </tbody></table>
       <div className="row muted" style={{ marginTop: 6 }}><span>{t('dr.r.rodTotal')}: <b>{fmt(a.rodTotal, 4)} m</b></span><span>{t('dr.r.ext')}: <b>{fmt(a.extension, 4)} m</b></span><span>{t('dr.r.sections')}: <b>{a.sections}</b></span><span>{t('dr.r.remaining')}: <b>{fmt(a.remainingCapacity, 4)} m</b></span></div>
     </div>)
