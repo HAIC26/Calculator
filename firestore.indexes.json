@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    { "collectionGroup": "projects", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"ownerId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "equipmentConfigurations", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"ownerId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "calculationTemplates", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"ownerId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "calculationRecords", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"ownerId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "projects", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "equipmentConfigurations", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "calculationTemplates", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] },
+    { "collectionGroup": "calculationRecords", "queryScope": "COLLECTION", "fields": [ {"fieldPath":"orgId","order":"ASCENDING"}, {"fieldPath":"updatedAtMs","order":"ASCENDING"} ] }
+  ],
+  "fieldOverrides": []
+}
