@@ -60,18 +60,17 @@ export default function EquipmentEditor() {
       <td style={{ width: 110 }}><NumInput value={r.maxQty ?? ''} min={0} onChange={(v) => patch((x) => { x.rods[i].maxQty = v === '' ? null : Math.floor(v) })} /></td>
       <td><Button small variant="danger" onClick={() => patch((x) => { x.rods.splice(i, 1) })}>✕</Button></td>
     </tr>)
-  const asmEditor = (k: EquipmentKind) => { if (k === 'spt') return (<div key={k} className="card" style={{ background: 'var(--surface2)' }}><h3>{t('dr.kind.spt')} <span className="badge ok">✓</span></h3><div className="note info">{t('eq.spt.locked')}</div></div>); const a = c!.assemblies[k]; const up = (p: Partial<AssemblyDefinition>) => patch((x) => { x.assemblies[k] = { ...x.assemblies[k], ...p, verified: p.verified ?? false } })
+  const asmEditor = (k: EquipmentKind) => {
+    if (k === 'spt') return (<div key={k} className="card" style={{ background: 'var(--surface2)' }}><h3>{t('dr.kind.spt')} <span className="badge ok">✓</span></h3><div className="note info">{t('eq.spt.locked')}</div></div>)
+    const a = c!.assemblies[k]
+    const up = (p: Partial<AssemblyDefinition>) => patch((x) => { x.assemblies[k] = { ...x.assemblies[k], ...p, effectiveContribution: p.physicalLength ?? x.assemblies[k].physicalLength, includedInDepth: true, verified: true } })
     return (<div key={k} className="card" style={{ background: 'var(--surface2)' }}>
-      <h3>{t(`dr.kind.${k}`)} {a.verified ? <span className="badge ok">✓</span> : <span className="badge warn">!</span>}</h3>
-      <div className="grid g3">
+      <h3>{t(`dr.kind.${k}`)} <span className="badge ok">✓</span></h3>
+      <div className="grid g2">
         <Field label={t('eq.rodName')}><input value={a.name} onChange={(e) => up({ name: e.target.value })} /></Field>
         <Field label={t('eq.asm.phys')}><NumInput value={a.physicalLength} min={0} onChange={(v) => up({ physicalLength: v === '' ? 0 : v })} /></Field>
-        <Field label={t('eq.asm.pos')}><Select value={a.position} onChange={(e) => up({ position: e.target.value as AssemblyDefinition['position'] })}>{(['below', 'above', 'within'] as const).map((p) => <option key={p} value={p}>{t(`eq.pos.${p}`)}</option>)}</Select></Field>
-        <Field label={t('eq.asm.ref')}><input value={a.referencePoint} onChange={(e) => up({ referencePoint: e.target.value })} /></Field>
-        <Field label={t('eq.asm.eff')}><NumInput value={a.effectiveContribution} onChange={(v) => up({ effectiveContribution: v === '' ? 0 : v })} /></Field>
-        <div><label className="row"><input type="checkbox" checked={a.includedInDepth} onChange={(e) => up({ includedInDepth: e.target.checked })} /> {t('eq.asm.incl')}</label>
-          <label className="row"><input type="checkbox" checked={a.verified} onChange={(e) => patch((x) => { x.assemblies[k].verified = e.target.checked })} /> {t('eq.asm.verified')}</label></div>
-      </div></div>) }
+      </div></div>)
+  }
 
   return (
     <div className="grid" style={{ gridTemplateColumns: 'minmax(220px,260px) 1fr', alignItems: 'start' }}>
@@ -88,9 +87,9 @@ export default function EquipmentEditor() {
           </div>
         </Card>
         <Card title={t('eq.mainRod')}><div className="grid g2">
-          <Field label={t('eq.mainLen')}><NumInput value={c.mainRod.length} min={0} step="0.1" onChange={(v) => patch((x) => { x.mainRod.length = v === '' ? 0 : v })} /></Field>
-          <Field label={t('eq.mainMin')}><NumInput value={c.mainRod.minExtension} min={0} step="0.1" onChange={(v) => patch((x) => { x.mainRod.minExtension = v === '' ? 0 : v })} /></Field></div>
-          <label className="row" style={{ marginTop: 10 }}><input type="checkbox" checked={c.mainRod.required !== false} onChange={(e) => patch((x) => { x.mainRod.required = e.target.checked })} /> {t('eq.mainRequired')}</label></Card>
+          <Field label={t('eq.mainLen')}><NumInput value={c.mainRod.length} min={0} step="0.1" onChange={(v) => patch((x) => { x.mainRod.length = v === '' ? 0 : v; x.mainRod.ruleVersion = 2 })} /></Field>
+          <Field label={t('eq.mainMin')}><NumInput value={c.mainRod.minExtension} min={0} step="0.1" onChange={(v) => patch((x) => { x.mainRod.minExtension = v === '' ? 0 : v; x.mainRod.ruleVersion = 2 })} /></Field></div>
+          <label className="row" style={{ marginTop: 10 }}><input type="checkbox" checked={c.mainRod.required !== false} onChange={(e) => patch((x) => { x.mainRod.required = e.target.checked; x.mainRod.ruleVersion = 2 })} /> {t('eq.mainRequired')}</label></Card>
         <Card title={t('eq.rods')} right={<Button small onClick={() => patch((x) => { x.rods.push({ id: crypto.randomUUID(), name: `Drilling Rod`, length: 1, enabled: true, maxQty: null }) })}>{t('eq.addRod')}</Button>}>
           <table><thead><tr><th>{t('eq.rodName')}</th><th>{t('common.length')}</th><th>{t('common.enabled')}</th><th>{t('eq.preferred')}</th><th>{t('eq.maxQty')}</th><th /></tr></thead><tbody>{c.rods.map(rodField)}</tbody></table></Card>
         <Card title={t('eq.assemblies')}><p className="muted">{t('eq.asm.hint')}</p>{KINDS.map(asmEditor)}

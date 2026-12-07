@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useI18n, issueText } from '../../i18n'
 import { useApp } from '../../AppState'
-import { computeDrilling, defaultConfig, SPT_SAMPLER_LENGTH, type EquipmentConfig, type EquipmentKind, type RodAssembly, type RodItem, type RodMode } from '../../engine'
+import { computeDrilling, debugLog, defaultConfig, SPT_SAMPLER_LENGTH, type EquipmentConfig, type EquipmentKind, type RodAssembly, type RodItem, type RodMode } from '../../engine'
 import { Button, Card, Field, fmt, Issues, NumInput, Select, StatusBadge } from '../../ui/kit'
 import { addRecord, get, listTemplates, saveDoc, newBase, softDelete } from '../../data/repo'
 import type { RecordDoc, Template } from '../../data/db'
@@ -180,6 +180,15 @@ export default function Calculator() {
       </Card>
 
       <Card title={t('dr.B')}><pre className="steps">{res.steps.map((s) => `${t(s.key)}: ${s.formula}  →  ${typeof s.value === 'number' ? fmt(s.value, 4) : s.value}`).join('\n') || '—'}</pre></Card>
+      <Card title={t('dr.debug')}><details open><summary className="muted" style={{ cursor: 'pointer', marginBottom: 8 }}>{t('dr.debugHint')}</summary>
+        {([...(res.manual ? [[t('dr.alt.manual'), res.manual] as const] : []), ...(res.recommended ? [[t('dr.alt.recommended'), res.recommended] as const] : []), ...res.alternatives.map((x) => [t(`dr.alt.${x.label}`), x.assembly] as const)]).map(([label, a]) => {
+          const L = debugLog(res, a, form.mode)
+          const rows: [string, string | number | boolean][] = [['Mode', L.Mode], ['TargetDepth', L.TargetDepth], ['ToolName', L.ToolName], ['ToolLength', L.ToolLength], ['FloorHeight', L.FloorHeight],
+            ['DrillingRodTotal', fmt(L.DrillingRodTotal, 4)], ['MainRodLength', fmt(L.MainRodLength, 4)], ['AssemblyLength = ToolLength + DrillingRodTotal + MainRodLength', fmt(L.AssemblyLength, 4)],
+            ['ActualDepth = AssemblyLength - FloorHeight', fmt(L.ActualDepth, 4)], ['MinimumMainRodLength', L.MinimumMainRodLength], ['MainRodRequired', L.MainRodRequired], ['IsValid', L.IsValid]]
+          return <div key={label} style={{ marginBottom: 10 }}><b>{label}</b><pre className="steps">{rows.map(([k, v]) => `${k} = ${String(v)}`).join('\n')}{L.Reasons.length ? '\nReasons = ' + L.Reasons.join('; ') : ''}</pre></div>
+        })}
+        {!res.recommended && !res.manual && <span className="muted">—</span>}</details></Card>
       <Card title={t('dr.E')}><AssemblyDiagram res={res} cfg={cfg} /></Card>
       <Card title={t('dr.F')}><div className="row no-print">
         <Button variant="primary" onClick={saveCalc} disabled={writeBlocked || !res.ok}>{t('dr.save')}</Button>

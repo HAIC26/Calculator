@@ -1,6 +1,6 @@
 # HAIC ENGINEERING CALCULATOR – Hướng dẫn cài đặt & sử dụng
 
-Phiên bản 2.1.0 · React + TypeScript + Vite · PWA · IndexedDB (Dexie) · Firebase (Auth + Firestore, gói Spark miễn phí) · Triển khai GitHub Pages.
+Phiên bản 2.2.0 · React + TypeScript + Vite · PWA · IndexedDB (Dexie) · Firebase (Auth + Firestore, gói Spark miễn phí) · Triển khai GitHub Pages.
 
 ---
 
@@ -8,7 +8,7 @@ Phiên bản 2.1.0 · React + TypeScript + Vite · PWA · IndexedDB (Dexie) · F
 
 | Hạng mục | Trạng thái |
 |---|---|
-| 5 test case bắt buộc của Module B + các test bất biến, đối chiếu vét cạn, quy tắc cần chủ lực bắt buộc, SPT 12 m → 12,45 m (engine, chuyển đổi đơn vị) | **Đã chạy, 28/28 đạt** |
+| 5 test case bắt buộc của Module B + các test bất biến, đối chiếu vét cạn, quy tắc cần chủ lực bắt buộc, SPT 12 m → 12,45 m (engine, chuyển đổi đơn vị) | **Đã chạy, 31/31 đạt** |
 | Build production, kiểm tra kiểu TypeScript | **Đã chạy, đạt** |
 | Chạy thử trên trình duyệt (chuyển đổi đơn vị, nút đảo chiều, tính khoan, sơ đồ, lưu cấu hình, tải lại trang) | **Đã chạy, không lỗi console** |
 | Bộ test Firestore Security Rules (`tests/rules`) | **Đã viết nhưng CHƯA chạy** (môi trường phát triển không tải được emulator). Anh cần chạy `npm run test:rules` trên máy mình trước khi dùng dữ liệu thật – xem mục 6 |
@@ -71,25 +71,31 @@ Chạy lại `npm run dev` để thử đăng nhập: *Cài đặt → Tài kho�
 
 Ứng dụng dùng định tuyến theo `#` nên tải lại/ mở thẳng đường dẫn đều hoạt động trên Pages.
 
-## 5. Quy tắc kỹ thuật của Module B (đã xác nhận)
+## 5. Quy tắc tính toán của Module B (theo spec mới nhất)
 
-Công thức: **R = D − E**, trong đó
-- D = độ sâu tính toán = độ sâu yêu cầu + chiều cao sàn (cộng đúng một lần);
-- E = đóng góp hiệu dụng của thiết bị (có dấu, khác chiều dài vật lý);
-- Σ(chiều dài các cần khoan) nằm trong khoảng **[R − 3,0 ; R − M tối thiểu]**; đoạn cần chủ lực **M = R − Σ cần**.
+**Công thức:** mọi thiết bị đều nằm trong bộ cần xuống hố nên **chiều dài thiết bị luôn được tính** (Piston, Ống lấy mẫu, SPT, VST):
 
-**Quy tắc 1 – Luôn dùng cần chủ lực.** Mọi phương án (đề xuất và thay thế) đều có **M > 0**: tối thiểu **0,1 m** (đổi được tại *Cấu hình thiết bị → Cần chủ lực → Đoạn M tối thiểu*), tối đa 3,0 m, chỉ **một** cần chủ lực. Tổ hợp chỉ toàn cần khoan khớp đúng độ sâu (M = 0) bị loại. Cấu hình cũ đã lưu cũng tự áp dụng quy tắc này. Muốn tắt: bỏ tick "Luôn dùng cần chủ lực" trong cấu hình.
+```
+AssemblyLength = ToolLength + DrillingRodTotal + MainRodLength
+ActualDepth    = AssemblyLength − FloorHeight
+Hợp lệ khi:  ActualDepth ≥ TargetDepth   và đúng quy tắc cần chủ lực
+```
+- `TargetDepth`: độ sâu mũi thiết bị phải tới (Piston: độ sâu bắt đầu lấy mẫu, không cộng chiều dài mẫu; Ống lấy mẫu/VST: độ sâu nhập; SPT: độ sâu nhập + 0,45 m).
+- `ToolLength`: Piston 1,3 · Ống lấy mẫu 2,3 hoặc 3,3 · SPT **0,8 (cố định)** · VST 1,8 – sửa trong *Cấu hình thiết bị*.
+- Ví dụ 1 trong spec: 10,0 = 1,3 + 7,6 + 1,1 → hợp lệ. Ví dụ 2: 10,0 = 2,3 + 6,7 + 1,0 → hợp lệ.
+- Các giá trị "E / tính vào độ sâu / đã xác nhận" của phiên bản trước **không còn dùng**; không còn cảnh báo "chưa xác nhận hình học".
 
-**Quy tắc 2 – SPT.** Luôn dùng thiết bị SPT **0,8 m** (cố định dưới bộ cần, tính vào độ sâu, không sửa/tắt được). Độ sâu nhập là độ sâu *bắt đầu* thí nghiệm; mũi SPT kết thúc ở **độ sâu nhập + 0,45 m**. Ví dụ nhập 12 m:
-- độ sâu đáy sau khi đóng = **12,45 m**;
-- bộ cần (cần khoan + cần chủ lực) = 12,45 − 0,8 = **11,65 m**;
-- kết quả ghi rõ: cần chủ lực dùng trong hố là M, và **phần cần chủ lực dư nằm phía trên miệng hố = 3,0 − M**.
+**Cần chủ lực:** `MainRodLength` là phần cần chủ lực dùng trong hố, **≥ 1,0 m** (mặc định, sửa được) và **≤ 3,0 m**, chỉ một cần chủ lực. Không bao giờ sinh 0,1–0,9 m. Nếu phần cần bù nhỏ hơn 1,0 m thì thuật toán **đổi tổ hợp cần khoan** (thêm/đổi cần để phần bù ≥ 1,0 m), nếu không có tổ hợp nào thì loại phương án. Mặc định **luôn dùng cần chủ lực** (theo yêu cầu trước của anh); bỏ tick "Luôn dùng cần chủ lực" nếu cũng muốn cho phép trường hợp không dùng (M = 0).
 
-"Phần dư phía trên miệng hố" được tính là chiều dài cần chủ lực (3,0 m) trừ phần M đưa vào hố. Mục này hiển thị cho cả 4 loại thí nghiệm và có trong sơ đồ (phần trên đường "Miệng hố khoan (0)") và PDF. Nếu anh hiểu "phần dư" theo cách khác, báo em để chỉnh.
+**SPT:** nhập 12 m → độ sâu đáy sau khi đóng **12,45 m**; bộ cần = 12,45 − 0,8 = 11,65 m; kết quả ghi phần cần chủ lực dư phía trên miệng hố (3,0 − M).
 
-**Còn chờ xác nhận (đang để thành tùy chọn, không tự giả định):** hình học lắp ráp của **Piston, Ống lấy mẫu, VST** (E, vị trí, có tính vào độ sâu hay không). Cho đến khi anh nhập và tick "đã xác nhận" trong *Cấu hình thiết bị*, ba loại này hiện **CẢNH BÁO – chưa xác nhận**. Piston: độ sâu ép = độ sâu bắt đầu lấy mẫu (không cộng chiều dài mẫu).
+**Kiểm tra cuối cùng:** trước khi hiển thị, mọi phương án được kiểm tra độc lập; phương án không đạt không hiện là hợp lệ, không đưa vào đề xuất. Mục **Nhật ký tính toán (debug)** trong kết quả in ra: Mode, TargetDepth, ToolName, ToolLength, FloorHeight, DrillingRodTotal, MainRodLength, AssemblyLength, ActualDepth, MinimumMainRodLength, IsValid cho từng phương án.
 
-Thuật toán tìm cần khoan là quy hoạch động **chính xác** (không bỏ sót phương án): chỉ dùng cần đang bật, tôn trọng giới hạn tồn kho, tính bằng số nguyên (0,1 mm) để tránh sai số dấu phẩy động. Xếp hạng theo thứ tự ưu tiên có thể đổi (mặc định: đoạn chủ lực nhỏ → ít đoạn cần → cần ưu tiên); tối đa 3 phương án khác nhau (Đề xuất, Phương án 01 ít đoạn cần, Phương án 02 cần ưu tiên). Nếu không có tổ hợp hợp lệ, ứng dụng báo **CẤU HÌNH KHÔNG HỢP LỆ** kèm lý do và gợi ý, không bao giờ hiện cấu hình sai như một kết quả thành công.
+**Chiều cao sàn:** giữ như đặc tả ban đầu: bộ cần phải dài thêm đúng bằng chiều cao sàn (`AssemblyLength = TargetDepth + FloorHeight`), nên `ActualDepth = AssemblyLength − FloorHeight = TargetDepth`. Đang chờ anh xác nhận cách hiểu này (xem phần trả lời).
+
+**Lưu ý với 5 test case cũ:** TEST 02 (M = 0,6 m) và TEST 04 (M = 0,8 m) trong đặc tả ban đầu **không còn hợp lệ** theo mức tối thiểu 1,0 m; bộ test vẫn kiểm cả hai trường hợp (không có mức tối thiểu → hợp lệ; quy tắc mới → không hợp lệ).
+
+Thuật toán tìm cần là quy hoạch động chính xác: chỉ dùng cần đang bật, tôn trọng tồn kho, tính bằng số nguyên (0,1 mm). Xếp hạng theo thứ tự ưu tiên có thể đổi (mặc định: đoạn chủ lực nhỏ → ít đoạn cần → cần ưu tiên); tối đa 3 phương án khác nhau. Nếu không có tổ hợp hợp lệ, báo **CẤU HÌNH KHÔNG HỢP LỆ** kèm lý do và gợi ý.
 
 ## 6. Kiểm thử Security Rules (làm trước khi dùng dữ liệu thật)
 

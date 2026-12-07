@@ -26,7 +26,7 @@ export type PriorityKey = 'extension' | 'sections' | 'preferred'
 export const DEFAULT_PRIORITIES: PriorityKey[] = ['extension', 'sections', 'preferred']
 
 /** required !== false  => the Main Rod must ALWAYS be used (extension M > 0, at least minExtension). */
-export interface MainRodSpec { length: number; minExtension: number; required?: boolean }
+export interface MainRodSpec { length: number; minExtension: number; required?: boolean; ruleVersion?: number }
 
 /** Evaluate one given selection of rods against R. Pure physical-validity check. */
 export function evaluateRods(requiredLength: number, items: RodItem[], rods: RodType[], main: MainRodSpec): RodAssembly {
@@ -39,7 +39,8 @@ export function evaluateRods(requiredLength: number, items: RodItem[], rods: Rod
   const issues: Issue[] = []
   if (extU < 0) issues.push({ code: 'ROD_EXCEEDS_REQUIRED', severity: 'error', params: { excess: fromU(-extU), total: fromU(rodTotalU), required: requiredLength } })
   if (extU > maxU) issues.push({ code: 'EXTENSION_EXCEEDS_MAX', severity: 'error', params: { extension: fromU(extU), max: main.length, missing: fromU(extU - maxU) } })
-  if (extU >= 0 && extU < minU) issues.push({ code: 'EXTENSION_BELOW_MIN', severity: 'error', params: { extension: fromU(extU), min: main.minExtension } })
+  const zeroOk = main.required === false // optional Main Rod: M = 0 allowed, otherwise M must be >= minimum
+  if (extU >= 0 && extU < minU && !(zeroOk && extU === 0)) issues.push({ code: 'EXTENSION_BELOW_MIN', severity: 'error', params: { extension: fromU(extU), min: main.minExtension } })
   for (const i of clean) {
     const r = rods.find((x) => x.id === i.rodId)
     if (r && !r.enabled) issues.push({ code: 'ROD_DISABLED', severity: 'warning', params: { name: i.name } })
@@ -117,11 +118,12 @@ export function searchRods(opt: SearchOptions): SearchResult {
   const hi = Ru - toU(main.minExtension)
   const lo = Math.max(0, Ru - toU(main.length))
   const empty = (f: Issue[]): SearchResult => ({ recommended: null, alternatives: [], candidateCount: 0, truncated: false, failure: f })
-  if (!(requiredLength >= 0) || hi < 0 || lo > hi) return empty([{ code: 'INVALID_REQUIRED_LENGTH', severity: 'error', params: { required: requiredLength } }])
+  const zeroOk = main.required === false
+  if (!(requiredLength >= 0) || hi < 0 || (lo > hi && !zeroOk)) return empty([{ code: 'INVALID_REQUIRED_LENGTH', severity: 'error', params: { required: requiredLength } }])
 
   const lens = rods.map((r) => toU(r.length))
   const g = lens.reduce((a, b) => gcd(a, b), 0) || 1
-  const n = Math.floor(hi / g)
+  const n = Math.floor((zeroOk ? Math.max(hi, Ru) : hi) / g)
   if (n > MAX_STATES) return empty([{ code: 'SEARCH_TOO_FINE', severity: 'error', params: { step: fromU(g) } }])
   const caps = rods.map((r) => (r.maxQty != null ? r.maxQty : Infinity))
   const isPref = rods.map((r) => !!r.preferred)
@@ -150,7 +152,7 @@ export function searchRods(opt: SearchOptions): SearchResult {
       best = next
     }
     const out: Cell[] = []
-    for (let s = Math.ceil(lo / g); s <= n; s++) { const c = best[s]; if (c) out.push(c) }
+    for (let s = Math.ceil(lo / g); s <= n; s++) { const c = best[s]; if (c && ((s * g >= lo && s * g <= hi) || (zeroOk && s * g === Ru))) out.push(c) }
     return out
   }
   const build = (c: Cell) => evaluateRods(requiredLength, rods.map((r, i) => ({ rodId: r.id, name: r.name, length: r.length, qty: c.counts[i] })).filter((i) => i.qty > 0), opt.rods, main)

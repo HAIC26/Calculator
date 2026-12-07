@@ -71,3 +71,18 @@ Có **hai việc khác nhau**, làm theo thứ tự:
 1. **Tài khoản & Đồng bộ → Không gian làm việc công ty** → nhập tên → **Tạo không gian công ty**. Người tạo là *Chủ công ty*.
 2. Bấm **Thành viên** → nhập **mã người dùng** của đồng nghiệp (họ lấy ở trang Tài khoản của họ) → chọn vai trò (Admin / Quản lý / Thành viên / Người xem) → **Thêm**.
 3. Thanh trên cùng chọn **không gian** từ danh sách *Cá nhân / tên công ty*; dự án tạo khi đang ở không gian công ty sẽ chia sẻ cho các thành viên theo vai trò. Người xem chỉ đọc.
+
+---
+
+## E. Chỉ mục Firestore (Indexes) cần tạo
+
+Firestore yêu cầu **chỉ mục** cho truy vấn đồng bộ. Thiếu thì app báo "The query requires an index" kèm link: bấm **Mở liên kết → Create index**, đợi trạng thái **Enabled** rồi bấm **Đồng bộ ngay**.
+
+Tạo thủ công tại Firestore → **Indexes → Add index** (Query scope: *Collection*, mọi field *Ascending*):
+
+| Dùng cho | Collection ID (làm lần lượt 4 cái) | Fields theo thứ tự |
+|---|---|---|
+| Dữ liệu **cá nhân** | `projects`, `equipmentConfigurations`, `calculationTemplates`, `calculationRecords` | `orgId`, `ownerId`, `updatedAtMs` |
+| Dữ liệu **công ty** | cùng 4 collection | `orgId`, `updatedAtMs` |
+
+Hoặc tạo cả 8 chỉ mục một lần: `npx firebase deploy --only firestore:indexes` (dùng file `firestore.indexes.json`).

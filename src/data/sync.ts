@@ -64,7 +64,9 @@ export async function pushQueue(uid: string): Promise<{ pushed: number; conflict
 export async function pullChanges(uid: string, orgId: string | null): Promise<{ pulled: number; conflicts: number }> {
   const db = getDb()
   let pulled = 0, conflicts = 0
+  let firstError: unknown = null
   for (const c of COLLECTIONS) {
+    try {
     const key = `lastPull:${c}:${orgId ?? 'personal'}`
     let since = ((await db.meta.get(key))?.value as number) ?? 0
     let cursor: unknown = null
@@ -92,7 +94,9 @@ export async function pullChanges(uid: string, orgId: string | null): Promise<{ 
       if (snap.size < PAGE) break
     }
     await db.meta.put({ key, value: since })
+    } catch (e) { firstError = firstError ?? e } // keep syncing the other collections; report the first error afterwards
   }
+  if (firstError) throw firstError
   return { pulled, conflicts }
 }
 
