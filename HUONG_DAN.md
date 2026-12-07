@@ -155,3 +155,9 @@ Mỗi module là một thư mục trong `src/modules/<tên>/` + một dòng tron
 - Thanh trên cùng gọn một hàng; form 1 cột; ô nhập 16 px (iPhone không tự phóng to); bảng và tab cuộn ngang được.
 - Máy tính/tablet ngang giữ nguyên giao diện cũ.
 - Để thấy thay đổi trên web đã đăng: đẩy bản mới lên GitHub, đợi Actions chạy xong, rồi tải lại (xoá cache PWA nếu cần).
+
+## Phụ lục – Cập nhật v2.3.1
+- Bỏ hai khung "Chi tiết tính toán" và "Nhật ký tính toán" khỏi màn hình Tính toán.
+- Sơ đồ lắp ráp: các cần khoan luôn vẽ từ ngắn nhất (trên) đến dài nhất (dưới); thiết bị lấy mẫu nằm dưới cùng, cần chủ lực nằm trên cùng.
+- Thiết bị → Ống lấy mẫu: thêm/sửa/xoá nhiều lựa chọn chiều dài (ví dụ 2.3; 3.3; 4.3), bấm Lưu cấu hình. Các lựa chọn hiện trong Tính toán khi chọn "Ống lấy mẫu".
+- Sửa lỗi: trang Tính toán trước đây có thể không dùng cấu hình đã lưu (lần mở đầu), nay luôn dùng cấu hình mặc định/đã chọn.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useI18n, issueText } from '../../i18n'
 import { useApp } from '../../AppState'
-import { computeDrilling, debugLog, defaultConfig, SPT_SAMPLER_LENGTH, type EquipmentConfig, type EquipmentKind, type RodAssembly, type RodItem, type RodMode } from '../../engine'
+import { computeDrilling, defaultConfig, SPT_SAMPLER_LENGTH, type EquipmentConfig, type EquipmentKind, type RodAssembly, type RodItem, type RodMode } from '../../engine'
 import { Button, Card, Field, fmt, Issues, NumInput, Select, StatusBadge } from '../../ui/kit'
 import { addRecord, get, listTemplates, saveDoc, newBase, softDelete } from '../../data/repo'
 import type { RecordDoc, Template } from '../../data/db'
@@ -23,7 +23,7 @@ const emptyForm = (configId: string): Form => ({ kind: 'piston', depth: '', samp
 export default function Calculator() {
   const { t } = useI18n()
   const { ctx, canWrite, projectId, bump, rev } = useApp()
-  const { projects, configs } = useDrillingData()
+  const { projects, configs, loaded } = useDrillingData()
   const [form, setForm] = useState<Form | null>(null)
   const [snapshotCfg, setSnapshotCfg] = useState<EquipmentConfig | null>(null)
   const [templates, setTemplates] = useState<Template[]>([])
@@ -39,7 +39,7 @@ export default function Calculator() {
 
   // initialise form; also load a record opened from History (config comes from the preserved snapshot)
   useEffect(() => {
-    if (form && !(sessionStorage.getItem('haic.loadRecord'))) return
+    if (form && (form.configId || !loaded) && !(sessionStorage.getItem('haic.loadRecord'))) return
     const rid = sessionStorage.getItem('haic.loadRecord')
     if (rid) {
       sessionStorage.removeItem('haic.loadRecord')
@@ -49,11 +49,11 @@ export default function Calculator() {
         setSnapshotCfg(snap); setLoadedFrom(r.title)
         setForm({ ...emptyForm('snapshot'), ...(r.input as unknown as Partial<Form>), configId: 'snapshot' })
       })
-    } else if (defaultCfgId || configs.length === 0) {
+    } else if (defaultCfgId || (loaded && configs.length === 0)) {
       const tpl = templates.find((x) => x.isDefault)
       setForm({ ...emptyForm(defaultCfgId), ...(tpl ? (tpl.data as Partial<Form>) : {}), configId: defaultCfgId })
     }
-  }, [defaultCfgId, templates, form, configs.length])
+  }, [defaultCfgId, templates, form, configs.length, loaded])
 
   const cfgDoc = form?.configId === 'snapshot' ? null : usable.find((c) => c.id === form?.configId) ?? configs.find((c) => c.id === form?.configId)
   const cfg: EquipmentConfig = form?.configId === 'snapshot' && snapshotCfg ? snapshotCfg : cfgDoc?.config ?? defaultConfig()
@@ -62,7 +62,9 @@ export default function Calculator() {
 
   const res = useMemo(() => {
     if (!form) return null
-    const tubeLen = form.kind === 'samplingTube' ? (form.equipLength === '' ? cfg.samplingTubeLengths[0] : form.equipLength) : form.equipLength === '' ? undefined : form.equipLength
+    const tubeLens = cfg.samplingTubeLengths.filter((l) => l > 0)
+    const tubeSel = typeof form.equipLength === 'number' && tubeLens.includes(form.equipLength) ? form.equipLength : tubeLens[0] ?? cfg.assemblies.samplingTube.physicalLength
+    const tubeLen = form.kind === 'samplingTube' ? tubeSel : form.equipLength === '' ? undefined : form.equipLength
     const manualItems: RodItem[] = cfg.rods.map((r) => ({ rodId: r.id, name: r.name, length: r.length, qty: form.manualQty[r.id] ?? 0 }))
     return computeDrilling({
       kind: form.kind, config: cfg, depth: form.depth === '' ? NaN : form.depth, sampleLength: form.sampleLength === '' ? undefined : form.sampleLength,
@@ -134,7 +136,7 @@ export default function Calculator() {
           <Field label={t(`dr.depth.${form.kind}`)}><NumInput value={form.depth} min={0} onChange={(v) => set('depth', v)} aria-label="depth" /></Field>
           {needsSample && <Field label={t('dr.sampleLength')}><NumInput value={form.sampleLength} min={0} onChange={(v) => set('sampleLength', v)} /></Field>}
           {form.kind === 'samplingTube'
-            ? <Field label={t('dr.tubeType')}><Select value={form.equipLength === '' ? cfg.samplingTubeLengths[0] : form.equipLength} onChange={(e) => set('equipLength', Number(e.target.value))}>{cfg.samplingTubeLengths.map((l) => <option key={l} value={l}>{l}</option>)}</Select></Field>
+            ? <Field label={t('dr.tubeType')}><Select value={typeof form.equipLength === 'number' && cfg.samplingTubeLengths.includes(form.equipLength) ? form.equipLength : cfg.samplingTubeLengths.filter((l) => l > 0)[0]} onChange={(e) => set('equipLength', Number(e.target.value))}>{cfg.samplingTubeLengths.filter((l) => l > 0).map((l) => <option key={l} value={l}>{l}</option>)}</Select></Field>
             : <Field label={`${t('dr.equipLength')} (${asm.physicalLength})`}><NumInput value={form.kind === 'spt' ? SPT_SAMPLER_LENGTH : form.equipLength} disabled={form.kind === 'spt'} placeholder={String(asm.physicalLength)} min={0} onChange={(v) => set('equipLength', v)} /></Field>}
         </div>
         <div className="grid g3" style={{ marginTop: 12 }}>
@@ -181,16 +183,6 @@ export default function Calculator() {
           : <div className="muted">{t('dr.noValid')}</div>}
       </Card>
 
-      <Card title={t('dr.B')}><pre className="steps">{res.steps.map((s) => `${t(s.key)}: ${s.formula}  →  ${typeof s.value === 'number' ? fmt(s.value, 4) : s.value}`).join('\n') || '—'}</pre></Card>
-      <Card title={t('dr.debug')}><details open><summary className="muted" style={{ cursor: 'pointer', marginBottom: 8 }}>{t('dr.debugHint')}</summary>
-        {([...(res.manual ? [[t('dr.alt.manual'), res.manual] as const] : []), ...(res.recommended ? [[t('dr.alt.recommended'), res.recommended] as const] : []), ...res.alternatives.map((x) => [t(`dr.alt.${x.label}`), x.assembly] as const)]).map(([label, a]) => {
-          const L = debugLog(res, a, form.mode)
-          const rows: [string, string | number | boolean][] = [['Mode', L.Mode], ['TargetDepth', L.TargetDepth], ['ToolName', L.ToolName], ['ToolLength', L.ToolLength], ['FloorHeight', L.FloorHeight],
-            ['DrillingRodTotal', fmt(L.DrillingRodTotal, 4)], ['MainRodLength', fmt(L.MainRodLength, 4)], ['AssemblyLength = ToolLength + DrillingRodTotal + MainRodLength', fmt(L.AssemblyLength, 4)],
-            ['ActualDepth = AssemblyLength - FloorHeight', fmt(L.ActualDepth, 4)], ['MinimumMainRodLength', L.MinimumMainRodLength], ['MainRodRequired', L.MainRodRequired], ['IsValid', L.IsValid]]
-          return <div key={label} style={{ marginBottom: 10 }}><b>{label}</b><pre className="steps">{rows.map(([k, v]) => `${k} = ${String(v)}`).join('\n')}{L.Reasons.length ? '\nReasons = ' + L.Reasons.join('; ') : ''}</pre></div>
-        })}
-        {!res.recommended && !res.manual && <span className="muted">—</span>}</details></Card>
       <Card title={t('dr.E')}><AssemblyDiagram res={res} cfg={cfg} /></Card>
       <Card title={t('dr.F')}><div className="row no-print">
         <Button variant="primary" onClick={saveCalc} disabled={writeBlocked || !res.ok}>{t('dr.save')}</Button>

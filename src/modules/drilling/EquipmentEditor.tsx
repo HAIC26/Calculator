@@ -60,6 +60,11 @@ export default function EquipmentEditor() {
       <td style={{ width: 110 }}><NumInput value={r.maxQty ?? ''} min={0} onChange={(v) => patch((x) => { x.rods[i].maxQty = v === '' ? null : Math.floor(v) })} /></td>
       <td><Button small variant="danger" onClick={() => patch((x) => { x.rods.splice(i, 1) })}>✕</Button></td>
     </tr>)
+  /** Keep the tube assembly's default length equal to the first valid option. */
+  const syncTube = (x: EquipmentConfig) => {
+    const first = x.samplingTubeLengths.find((l) => l > 0)
+    if (first) x.assemblies.samplingTube = { ...x.assemblies.samplingTube, physicalLength: first, effectiveContribution: first, includedInDepth: true, verified: true }
+  }
   const asmEditor = (k: EquipmentKind) => {
     if (k === 'spt') return (<div key={k} className="card" style={{ background: 'var(--surface2)' }}><h3>{t('dr.kind.spt')} <span className="badge ok">✓</span></h3><div className="note info">{t('eq.spt.locked')}</div></div>)
     const a = c!.assemblies[k]
@@ -68,7 +73,14 @@ export default function EquipmentEditor() {
       <h3>{t(`dr.kind.${k}`)} <span className="badge ok">✓</span></h3>
       <div className="grid g2">
         <Field label={t('eq.rodName')}><input value={a.name} onChange={(e) => up({ name: e.target.value })} /></Field>
-        <Field label={t('eq.asm.phys')}><NumInput value={a.physicalLength} min={0} onChange={(v) => up({ physicalLength: v === '' ? 0 : v })} /></Field>
+        {k === 'samplingTube'
+          ? <Field label={t('eq.tubes')}><div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {c!.samplingTubeLengths.map((l, i) => <span key={i} className="row" style={{ flexWrap: 'nowrap', gap: 4 }}>
+                <NumInput value={l} min={0} step="0.1" style={{ width: 84 }} onChange={(v) => patch((x) => { x.samplingTubeLengths[i] = v === '' ? 0 : v; syncTube(x) })} />
+                <Button small variant="danger" disabled={c!.samplingTubeLengths.length <= 1} onClick={() => patch((x) => { x.samplingTubeLengths.splice(i, 1); syncTube(x) })}>✕</Button></span>)}
+              <Button small onClick={() => patch((x) => { const mx = Math.max(0, ...x.samplingTubeLengths); x.samplingTubeLengths.push(Math.round((mx + 1) * 10) / 10); syncTube(x) })}>{t('eq.addTube')}</Button></div>
+              <div className="muted" style={{ marginTop: 4 }}>{t('eq.tubes.hint')}</div></Field>
+          : <Field label={t('eq.asm.phys')}><NumInput value={a.physicalLength} min={0} onChange={(v) => up({ physicalLength: v === '' ? 0 : v })} /></Field>}
       </div></div>)
   }
 
@@ -94,7 +106,6 @@ export default function EquipmentEditor() {
           <table><thead><tr><th>{t('eq.rodName')}</th><th>{t('common.length')}</th><th>{t('common.enabled')}</th><th>{t('eq.preferred')}</th><th>{t('eq.maxQty')}</th><th /></tr></thead><tbody>{c.rods.map(rodField)}</tbody></table></Card>
         <Card title={t('eq.assemblies')}><p className="muted">{t('eq.asm.hint')}</p>{KINDS.map(asmEditor)}
           <div className="grid g3">
-            <Field label={t('eq.tubes')}><input defaultValue={c.samplingTubeLengths.join(', ')} key={draft.id} onBlur={(e) => patch((x) => { x.samplingTubeLengths = e.target.value.split(',').map((s) => Number(s.trim())).filter((n) => n > 0) })} /></Field>
             <Field label={t('eq.spt')}><NumInput value={c.sptPenetration} min={0} onChange={(v) => patch((x) => { x.sptPenetration = v === '' ? 0 : v })} /></Field>
           </div></Card>
         <Card title={t('eq.platform')}><div className="row"><label className="row"><input type="checkbox" checked={c.platform.enabled} onChange={(e) => patch((x) => { x.platform.enabled = e.target.checked })} /> {t('common.enabled')}</label>

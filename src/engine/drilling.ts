@@ -4,7 +4,7 @@ import {
   type Issue, type MainRodSpec, type PriorityKey, type RodAssembly, type RodItem, type RodType, type SearchResult, type Status,
 } from './rods'
 
-export const ENGINE_VERSION = 'moduleB-2.3.0'
+export const ENGINE_VERSION = 'moduleB-2.3.1'
 /** SPT always uses the 0.8 m SPT sampler, fixed below the rods and counted in the depth. */
 export const SPT_SAMPLER_LENGTH = 0.8
 /** Minimum Main Rod length actually used in the hole (MinimumMainRodLength). Configurable; configurations saved before rule v2 get this value. */

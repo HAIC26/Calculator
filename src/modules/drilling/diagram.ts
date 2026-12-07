@@ -20,6 +20,7 @@ export function buildDiagram(res: DrillingResult, _cfg: EquipmentConfig, labels:
   parts.push({ kind: 'main', name: labels.main, length: r4(sel.extension + stick), color: '#7048e8', note: `M=${r4(sel.extension)} in hole · ${r4(stick)} above` })
   const rods: Omit<Segment, 'start' | 'end'>[] = []
   for (const it of sel.items) for (let i = 0; i < it.qty; i++) rods.push({ kind: 'rod', name: `${labels.rod} ${it.length}`, length: it.length, color: ROD_COLORS[String(it.length)] ?? '#566a86', note: '' })
+  rods.sort((p, q) => p.length - q.length) // shortest rod at the top, longest next to the tool
   if (eq.position === 'within' && rods.length) { parts.push(rods[0], eqPart, ...rods.slice(1)) } else parts.push(...rods)
   if (eq.position === 'below' || (eq.position === 'within' && !rods.length)) parts.push(eqPart)
   const above = r4(stick + (eq.position === 'above' ? eq.physicalLength : 0))
@@ -60,12 +61,12 @@ export function diagramSvg(d: DiagramData, theme: 'light' | 'dark', pxPerM: numb
     const h = Math.max(1, s.length * pxPerM)
     out.push(`<rect x="${colX}" y="${y(s.start)}" width="${colW}" height="${h}" fill="${s.color}" stroke="${c.edge}" stroke-width="1.5"/>`)
     const label = `${esc(s.name)} · ${s.length} m${s.note ? ' · ' + esc(s.note) : ''}`
-    if (h >= 14) out.push(`<text x="${colX + colW + 10}" y="${y(s.start) + h / 2 + 4}" fill="${c.fg}">${label}</text>`)
-    out.push(`<text x="${colX + colW / 2}" y="${y(s.start) + h / 2 + 4}" text-anchor="middle" fill="#fff" font-size="${h >= 14 ? 11 : 0}">${s.start}–${s.end}</text>`)
+    if (h >= 9) out.push(`<text x="${colX + colW + 10}" y="${y(s.start) + h / 2 + (h >= 14 ? 4 : 3)}" fill="${c.fg}" font-size="${h >= 14 ? 12 : 10}">${label}</text>`)
+    out.push(`<text x="${colX + colW / 2}" y="${y(s.start) + h / 2 + 4}" text-anchor="middle" fill="#fff" font-size="${h >= 14 ? 11 : h >= 9 ? 9 : 0}">${s.start}–${s.end}</text>`)
   }
   for (const m of d.markers) {
     out.push(`<line x1="${left - 6}" y1="${y(m.depth)}" x2="${W - 20}" y2="${y(m.depth)}" stroke="${m.color}" stroke-width="1.6" stroke-dasharray="6 3"/>`)
-    out.push(`<text x="${W - 22}" y="${y(m.depth) - 4}" text-anchor="end" fill="${m.color}" font-weight="700">${esc(m.label)}</text>`)
+    out.push(`<text x="${W - 22}" y="${y(m.depth) + (m.depth === 0 ? 14 : -4)}" text-anchor="end" fill="${m.color}" font-weight="700">${esc(m.label)}</text>`)
   }
   out.push('</svg>')
   return out.join('')
