@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useI18n, issueText } from '../../i18n'
 import { useApp } from '../../AppState'
-import { computeDrilling, defaultConfig, type EquipmentConfig, type EquipmentKind, type RodAssembly, type RodItem, type RodMode } from '../../engine'
+import { computeDrilling, defaultConfig, SPT_SAMPLER_LENGTH, type EquipmentConfig, type EquipmentKind, type RodAssembly, type RodItem, type RodMode } from '../../engine'
 import { Button, Card, Field, fmt, Issues, NumInput, Select, StatusBadge } from '../../ui/kit'
 import { addRecord, get, listTemplates, saveDoc, newBase, softDelete } from '../../data/repo'
 import type { RecordDoc, Template } from '../../data/db'
@@ -100,7 +100,7 @@ export default function Calculator() {
     { heading: t('dr.A'), lines: summaryLines },
     { heading: t('dr.B'), lines: res.steps.map((s) => `${t(s.key)}: ${s.formula} = ${typeof s.value === 'number' ? fmt(s.value, 4) : s.value}`) },
     { heading: t('dr.C'), lines: sel && res.ok ? [...sel.items.map((i) => `${i.name}: ${i.length} m × ${i.qty} = ${fmt(i.length * i.qty, 4)} m`), `${t('dr.mainRodExt')}: ${fmt(sel.extension, 4)} m (${cfg.mainRod.length} m ${t('dr.available')})`] : [t('dr.noValid')] },
-    { heading: t('dr.D'), lines: [`${t('dr.r.status')}: ${t(`status.${res.status}`)}`, `${t('dr.r.rodTotal')}: ${fmt(sel?.rodTotal, 4)} m`, `${t('dr.r.ext')}: ${fmt(sel?.extension, 4)} m`, ...res.issues.map((i) => '- ' + issueText(t, i))] },
+    { heading: t('dr.D'), lines: [`${t('dr.r.status')}: ${t(`status.${res.status}`)}`, `${t('dr.r.rodTotal')}: ${fmt(sel?.rodTotal, 4)} m`, `${t('dr.r.ext')}: ${fmt(sel?.extension, 4)} m`, `${t('dr.r.stickUp')}: ${fmt(res.stickUp, 4)} m`, ...res.issues.map((i) => '- ' + issueText(t, i))] },
   ], res.ok ? lightSvg : null, 'haic-drilling')
 
   const needsSample = form.kind === 'piston'
@@ -133,7 +133,7 @@ export default function Calculator() {
           {needsSample && <Field label={t('dr.sampleLength')}><NumInput value={form.sampleLength} min={0} onChange={(v) => set('sampleLength', v)} /></Field>}
           {form.kind === 'samplingTube'
             ? <Field label={t('dr.tubeType')}><Select value={form.equipLength === '' ? cfg.samplingTubeLengths[0] : form.equipLength} onChange={(e) => set('equipLength', Number(e.target.value))}>{cfg.samplingTubeLengths.map((l) => <option key={l} value={l}>{l}</option>)}</Select></Field>
-            : <Field label={`${t('dr.equipLength')} (${asm.physicalLength})`}><NumInput value={form.equipLength} placeholder={String(asm.physicalLength)} min={0} onChange={(v) => set('equipLength', v)} /></Field>}
+            : <Field label={`${t('dr.equipLength')} (${asm.physicalLength})`}><NumInput value={form.kind === 'spt' ? SPT_SAMPLER_LENGTH : form.equipLength} disabled={form.kind === 'spt'} placeholder={String(asm.physicalLength)} min={0} onChange={(v) => set('equipLength', v)} /></Field>}
         </div>
         <div className="grid g3" style={{ marginTop: 12 }}>
           <Field label={t('dr.platform')}><Select value={form.platformMode} onChange={(e) => set('platformMode', e.target.value as Form['platformMode'])}><option value="config">{t('dr.platformFromConfig')} ({cfg.platform.enabled ? `${cfg.platform.height} m` : 'off'})</option><option value="override">{t('dr.platformOverride')}</option></Select></Field>
@@ -149,6 +149,7 @@ export default function Calculator() {
       <Card title={t('dr.D')} right={<StatusBadge status={res.status} />}>
         {res.status === 'INCOMPLETE' || (!res.ok && res.issues.length > 0 && !sel) ? null : null}
         <Issues issues={res.issues} />
+        {form.kind === 'spt' && res.ok && sel && res.stickUp != null && res.depths.penetration != null && <div className="note info">{t('dr.sptNote', { len: SPT_SAMPLER_LENGTH, start: fmt(res.depths.boreholeBottom, 4), end: fmt(res.depths.penetration, 4), pen: cfg.sptPenetration, R: fmt(res.requiredRodSide, 4), M: fmt(sel.extension, 4), stick: fmt(res.stickUp, 4) })}</div>}
         {Number.isFinite(res.depths.calculationDepth) && (
           <div className="grid g3">
             <div><div className="muted">{t('dr.r.invDepth')}</div><div className="big-result">{fmt(res.depths.investigation)} m</div></div>
@@ -164,7 +165,8 @@ export default function Calculator() {
           <div className="kv"><span>{t('dr.r.equipEff')}</span><b>{fmt(res.equipment.effectiveContribution)} m</b></div>
           <div className="kv"><span>{t('dr.r.rodSide')}</span><b>{fmt(res.requiredRodSide)} m</b></div>
           {res.ok && sel && <><div className="kv"><span>{t('dr.r.rodTotal')}</span><b>{fmt(sel.rodTotal, 4)} m</b></div><div className="kv"><span>{t('dr.r.ext')}</span><b>{fmt(sel.extension, 4)} m</b></div>
-            <div className="kv"><span>{t('dr.r.assembly')}</span><b>{fmt(sel.rodTotal + sel.extension + res.equipment.physicalLength, 4)} m</b></div></>}
+            <div className="kv"><span>{t('dr.r.assembly')}</span><b>{fmt(sel.rodTotal + cfg.mainRod.length + res.equipment.physicalLength, 4)} m</b></div>
+            <div className="kv"><span>{t('dr.r.stickUp')}</span><b>{fmt(res.stickUp, 4)} m</b></div></>}
         </div>
       </Card>
 

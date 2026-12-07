@@ -9,7 +9,7 @@ import { Button } from '../../ui/kit'
 export function useDiagramSvg(res: DrillingResult, cfg: EquipmentConfig, theme: 'light' | 'dark', px: number) {
   const { t } = useI18n()
   return useMemo(() => {
-    const d = buildDiagram(res, cfg, { main: t('dr.diagram.main'), rod: t('dr.diagram.rod'), target: t('dr.diagram.target'), bottom: t('dr.diagram.bottom'), penetration: t('dr.diagram.penetration'), ground: t('dr.diagram.waterLine') })
+    const d = buildDiagram(res, cfg, { main: t('dr.diagram.main'), rod: t('dr.diagram.rod'), target: t('dr.diagram.target'), bottom: t('dr.diagram.bottom'), penetration: t('dr.diagram.penetration'), ground: t('dr.diagram.waterLine'), top: t('dr.diagram.groundTop') })
     return d ? { data: d, svg: diagramSvg(d, theme, px) } : null
   }, [res, cfg, theme, px, t])
 }

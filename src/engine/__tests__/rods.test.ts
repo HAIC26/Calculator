@@ -56,6 +56,7 @@ describe('search invariants', () => {
   })
   it('brute-force reference agrees on feasibility (small rod set)', () => {
     const small: RodType[] = [4.6, 2.3, 1.7].map((l, i) => ({ id: `s${i}`, name: `${l}`, length: l, enabled: true }))
+    const mainFree = { length: 3, minExtension: 0, required: false }
     for (let R = 1; R <= 30; R += 0.1) {
       const Rr = Math.round(R * 10) / 10
       let ref = false
@@ -64,7 +65,7 @@ describe('search invariants', () => {
         const M = Math.round(Rr * 10) - sum
         if (M >= 0 && M <= 30) ref = true
       }
-      expect(searchRods({ requiredLength: Rr, rods: small, main }).recommended !== null).toBe(ref)
+      expect(searchRods({ requiredLength: Rr, rods: small, main: mainFree }).recommended !== null).toBe(ref)
     }
   })
   it('never uses disabled rods; respects inventory limits; mode only 4.6', () => {
@@ -89,6 +90,25 @@ describe('search invariants', () => {
   })
 })
 
+describe('optimality vs brute force', () => {
+  it('recommended = smallest M >= 0.1, then fewest sections (default priorities)', () => {
+    const set: RodType[] = [4.6, 3.0, 2.3, 1.7].map((l, i) => ({ id: `o${i}`, name: `${l}`, length: l, enabled: true }))
+    for (let k = 10; k <= 400; k += 7) {
+      const R = k / 10
+      let best: { M: number; n: number } | null = null
+      for (let a = 0; a <= 9; a++) for (let b = 0; b <= 12; b++) for (let c = 0; c <= 18; c++) for (let d = 0; d <= 22; d++) {
+        const M = k - Math.round((a * 4.6 + b * 3 + c * 2.3 + d * 1.7) * 10)
+        if (M < 1 || M > 30) continue
+        const n = a + b + c + d
+        if (!best || M < best.M || (M === best.M && n < best.n)) best = { M, n }
+      }
+      const r = searchRods({ requiredLength: R, rods: set, main }).recommended
+      if (!best) expect(r).toBeNull()
+      else { expect(r).not.toBeNull(); expect(Math.round(r!.extension * 10)).toBe(best.M); expect(r!.sections).toBe(best.n) }
+    }
+  })
+})
+
 describe('module B calculations', () => {
   it('platform height applied exactly once', () => {
     const cfg = { ...defaultConfig(), platform: { enabled: true, height: 3.5 } }
@@ -101,9 +121,40 @@ describe('module B calculations', () => {
     const r = computeDrilling({ kind: 'piston', config: defaultConfig(), depth: 17, sampleLength: 1, mode: 'mixed' })
     expect(r.depths.pushing).toBe(17); expect(r.depths.end).toBe(18); expect(r.requiredRodSide).toBe(17)
   })
-  it('SPT: penetration = depth + 0.45 and is shown separately', () => {
-    const r = computeDrilling({ kind: 'spt', config: defaultConfig(), depth: 20, mode: 'mixed' })
-    expect(r.depths.boreholeBottom).toBe(20); expect(r.depths.penetration).toBe(20.45)
+  it('SPT: depth 12 -> bottom 12.45, 0.8 m sampler always used, R = 11.65, stick-up reported', () => {
+    const r = computeDrilling({ kind: 'spt', config: defaultConfig(), depth: 12, mode: 'mixed' })
+    expect(r.depths.boreholeBottom).toBe(12); expect(r.depths.penetration).toBe(12.45)
+    expect(r.equipment.physicalLength).toBe(0.8); expect(r.equipment.effectiveContribution).toBe(0.8)
+    expect(r.requiredRodSide).toBe(11.65)
+    const a = r.selected!
+    expect(Math.round((a.rodTotal + a.extension + 0.8) * 1e4)).toBe(124500)
+    expect(a.extension).toBeGreaterThanOrEqual(0.1)
+    expect(r.stickUp).toBeCloseTo(3 - a.extension, 10)
+    expect(r.status).toBe('VALID')
+  })
+  it('SPT ignores stale saved config values (older configs with E=0 / unverified / other length)', () => {
+    const cfg = defaultConfig(); cfg.assemblies.spt = { ...cfg.assemblies.spt, includedInDepth: false, effectiveContribution: 0, verified: false, physicalLength: 1.1 }
+    const r = computeDrilling({ kind: 'spt', config: cfg, depth: 12, mode: 'mixed', equipmentLength: 2 })
+    expect(r.equipment.physicalLength).toBe(0.8); expect(r.requiredRodSide).toBe(11.65); expect(r.status).toBe('VALID')
+  })
+  it('Main Rod is ALWAYS used: M >= 0.1 for every recommended/alternative result, incl. exact rod fits', () => {
+    for (const kind of ['vst', 'piston', 'samplingTube', 'spt'] as const) for (const d of [5, 9.2, 10, 13.8, 18.4, 18, 20, 22.1, 27.6, 35, 55]) {
+      const cfg = defaultConfig(); cfg.assemblies.vst.verified = true
+      const r = computeDrilling({ kind, config: cfg, depth: d, sampleLength: 1, mode: 'mixed' })
+      for (const a of [r.recommended, ...r.alternatives.map((x) => x.assembly)]) { if (a) { expect(a.extension).toBeGreaterThanOrEqual(0.1 - 1e-9); expect(a.extension).toBeLessThanOrEqual(3 + 1e-9) } }
+    }
+  })
+  it('exact fit with rods only (M = 0) is rejected when the Main Rod is mandatory, accepted when switched off', () => {
+    const cfg = defaultConfig()
+    const need = computeDrilling({ kind: 'vst', config: cfg, depth: 18.4, mode: 'only46' })
+    expect(need.recommended).toBeNull(); expect(need.status).toBe('INVALID')
+    const free = defaultConfig(); free.mainRod.required = false; free.mainRod.minExtension = 0
+    expect(computeDrilling({ kind: 'vst', config: free, depth: 18.4, mode: 'only46' }).recommended!.extension).toBe(0)
+  })
+  it('old saved configuration (no required flag, minExtension 0) still gets the mandatory Main Rod', () => {
+    const cfg = defaultConfig(); cfg.mainRod = { length: 3, minExtension: 0 }
+    const r = computeDrilling({ kind: 'vst', config: cfg, depth: 18.4, mode: 'mixed' })
+    expect(r.recommended!.extension).toBeGreaterThanOrEqual(0.1)
   })
   it('effective contribution E is used only when included, and is separate from physical length', () => {
     const cfg = defaultConfig()

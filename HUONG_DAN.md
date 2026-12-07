@@ -1,6 +1,6 @@
 # HAIC ENGINEERING CALCULATOR – Hướng dẫn cài đặt & sử dụng
 
-Phiên bản 2.0.0 · React + TypeScript + Vite · PWA · IndexedDB (Dexie) · Firebase (Auth + Firestore, gói Spark miễn phí) · Triển khai GitHub Pages.
+Phiên bản 2.1.0 · React + TypeScript + Vite · PWA · IndexedDB (Dexie) · Firebase (Auth + Firestore, gói Spark miễn phí) · Triển khai GitHub Pages.
 
 ---
 
@@ -8,7 +8,7 @@ Phiên bản 2.0.0 · React + TypeScript + Vite · PWA · IndexedDB (Dexie) · F
 
 | Hạng mục | Trạng thái |
 |---|---|
-| 5 test case bắt buộc của Module B + 18 test bất biến/đối chiếu (engine, chuyển đổi đơn vị) | **Đã chạy, 23/23 đạt** |
+| 5 test case bắt buộc của Module B + các test bất biến, đối chiếu vét cạn, quy tắc cần chủ lực bắt buộc, SPT 12 m → 12,45 m (engine, chuyển đổi đơn vị) | **Đã chạy, 28/28 đạt** |
 | Build production, kiểm tra kiểu TypeScript | **Đã chạy, đạt** |
 | Chạy thử trên trình duyệt (chuyển đổi đơn vị, nút đảo chiều, tính khoan, sơ đồ, lưu cấu hình, tải lại trang) | **Đã chạy, không lỗi console** |
 | Bộ test Firestore Security Rules (`tests/rules`) | **Đã viết nhưng CHƯA chạy** (môi trường phát triển không tải được emulator). Anh cần chạy `npm run test:rules` trên máy mình trước khi dùng dữ liệu thật – xem mục 6 |
@@ -38,6 +38,8 @@ npm run dev         # mở http://localhost:5173
 Khi chưa cấu hình Firebase, ứng dụng chạy **hoàn toàn ngoại tuyến** (dữ liệu lưu trong IndexedDB của trình duyệt). Dùng mục *Cài đặt chung → Tải file sao lưu* để sao lưu thường xuyên.
 
 ## 3. Tạo dự án Firebase (gói Spark)
+
+> Hướng dẫn **đăng ký tài khoản và tạo dự án từng bước, có ảnh chụp thao tác nên làm theo**: xem file `DANG_KY_VA_TAO_DU_AN.md`.
 
 1. https://console.firebase.google.com → **Add project** → tắt Google Analytics (không cần).
 2. **Build → Authentication → Get started → Email/Password → Enable**.
@@ -69,25 +71,25 @@ Chạy lại `npm run dev` để thử đăng nhập: *Cài đặt → Tài kho�
 
 Ứng dụng dùng định tuyến theo `#` nên tải lại/ mở thẳng đường dẫn đều hoạt động trên Pages.
 
-## 5. Quy tắc kỹ thuật quan trọng của Module B – cần anh xác nhận
-
-Ứng dụng **không tự giả định** hình học lắp ráp. Mặc định của cả 4 thiết bị (Piston, Ống lấy mẫu, SPT, VST): *E = 0, chưa xác nhận*. Kết quả khi đó hiển thị **CẢNH BÁO – chưa xác nhận hình học** và sơ đồ có dòng "UNVERIFIED ASSEMBLY".
+## 5. Quy tắc kỹ thuật của Module B (đã xác nhận)
 
 Công thức: **R = D − E**, trong đó
 - D = độ sâu tính toán = độ sâu yêu cầu + chiều cao sàn (cộng đúng một lần);
 - E = đóng góp hiệu dụng của thiết bị (có dấu, khác chiều dài vật lý);
-- Σ(chiều dài các cần khoan) phải nằm trong khoảng **[R − Mmax, R]**; đoạn cần chủ lực **M = R − Σ cần** thỏa **0 ≤ M ≤ 3,0 m**, chỉ **một** cần chủ lực.
+- Σ(chiều dài các cần khoan) nằm trong khoảng **[R − 3,0 ; R − M tối thiểu]**; đoạn cần chủ lực **M = R − Σ cần**.
 
-Việc cần làm: vào **Cấu hình thiết bị → Định nghĩa lắp ráp**, với từng thiết bị nhập vị trí, điểm tham chiếu, E, tick "Tính vào độ sâu" (nếu E tham gia công thức) rồi tick "đã xác nhận".
+**Quy tắc 1 – Luôn dùng cần chủ lực.** Mọi phương án (đề xuất và thay thế) đều có **M > 0**: tối thiểu **0,1 m** (đổi được tại *Cấu hình thiết bị → Cần chủ lực → Đoạn M tối thiểu*), tối đa 3,0 m, chỉ **một** cần chủ lực. Tổ hợp chỉ toàn cần khoan khớp đúng độ sâu (M = 0) bị loại. Cấu hình cũ đã lưu cũng tự áp dụng quy tắc này. Muốn tắt: bỏ tick "Luôn dùng cần chủ lực" trong cấu hình.
 
-Các điểm đang chờ anh quyết định (đã đặt thành tùy chọn, không tự chọn thay anh):
-1. **SPT**: bộ cần phải chạm tới *độ sâu xuyên cuối cùng* (độ sâu TN + 0,45) hay *đáy hố khoan*? Mặc định: độ sâu xuyên cuối cùng.
-2. **E của từng thiết bị** (ví dụ ống lấy mẫu 2,3 m nằm dưới cần có tính vào độ sâu hay không).
-3. **Piston**: độ sâu ép = độ sâu bắt đầu lấy mẫu (không cộng chiều dài mẫu) – đã làm đúng theo mô tả; chiều dài mẫu chỉ dùng để hiển thị độ sâu kết thúc.
-4. Có cần **đoạn cần chủ lực tối thiểu** thực tế (mặc định 0)?
-5. Cần có **giới hạn tồn kho** cho từng cỡ cần? (mặc định không giới hạn; có thể đặt ở bảng cần khoan).
+**Quy tắc 2 – SPT.** Luôn dùng thiết bị SPT **0,8 m** (cố định dưới bộ cần, tính vào độ sâu, không sửa/tắt được). Độ sâu nhập là độ sâu *bắt đầu* thí nghiệm; mũi SPT kết thúc ở **độ sâu nhập + 0,45 m**. Ví dụ nhập 12 m:
+- độ sâu đáy sau khi đóng = **12,45 m**;
+- bộ cần (cần khoan + cần chủ lực) = 12,45 − 0,8 = **11,65 m**;
+- kết quả ghi rõ: cần chủ lực dùng trong hố là M, và **phần cần chủ lực dư nằm phía trên miệng hố = 3,0 − M**.
 
-Thuật toán tìm cần khoan duyệt đầy đủ mọi tổ hợp thỏa [R − Mmax, R], chỉ dùng cần đang bật, tôn trọng tồn kho, dùng số nguyên (đơn vị 0,1 mm) để tránh sai số dấu phẩy động. Xếp hạng theo thứ tự ưu tiên có thể đổi trong cấu hình (mặc định: đoạn chủ lực nhỏ → ít đoạn cần → cần ưu tiên) và đưa ra tối đa 3 phương án khác nhau (Đề xuất, Phương án 01 ít đoạn cần, Phương án 02 cần ưu tiên). Nếu không có tổ hợp hợp lệ, ứng dụng báo **CẤU HÌNH KHÔNG HỢP LỆ** kèm lý do và gợi ý, **không bao giờ** hiện cấu hình sai như một kết quả thành công.
+"Phần dư phía trên miệng hố" được tính là chiều dài cần chủ lực (3,0 m) trừ phần M đưa vào hố. Mục này hiển thị cho cả 4 loại thí nghiệm và có trong sơ đồ (phần trên đường "Miệng hố khoan (0)") và PDF. Nếu anh hiểu "phần dư" theo cách khác, báo em để chỉnh.
+
+**Còn chờ xác nhận (đang để thành tùy chọn, không tự giả định):** hình học lắp ráp của **Piston, Ống lấy mẫu, VST** (E, vị trí, có tính vào độ sâu hay không). Cho đến khi anh nhập và tick "đã xác nhận" trong *Cấu hình thiết bị*, ba loại này hiện **CẢNH BÁO – chưa xác nhận**. Piston: độ sâu ép = độ sâu bắt đầu lấy mẫu (không cộng chiều dài mẫu).
+
+Thuật toán tìm cần khoan là quy hoạch động **chính xác** (không bỏ sót phương án): chỉ dùng cần đang bật, tôn trọng giới hạn tồn kho, tính bằng số nguyên (0,1 mm) để tránh sai số dấu phẩy động. Xếp hạng theo thứ tự ưu tiên có thể đổi (mặc định: đoạn chủ lực nhỏ → ít đoạn cần → cần ưu tiên); tối đa 3 phương án khác nhau (Đề xuất, Phương án 01 ít đoạn cần, Phương án 02 cần ưu tiên). Nếu không có tổ hợp hợp lệ, ứng dụng báo **CẤU HÌNH KHÔNG HỢP LỆ** kèm lý do và gợi ý, không bao giờ hiện cấu hình sai như một kết quả thành công.
 
 ## 6. Kiểm thử Security Rules (làm trước khi dùng dữ liệu thật)
 

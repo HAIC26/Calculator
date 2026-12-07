@@ -2,36 +2,39 @@ import type { DrillingResult, EquipmentConfig, EquipmentKind } from '../../engin
 
 export interface Segment { kind: 'main' | 'rod' | 'equip'; name: string; length: number; start: number; end: number; color: string; note: string }
 export interface Marker { label: string; depth: number; color: string }
-export interface DiagramData { segments: Segment[]; markers: Marker[]; total: number; maxDepth: number; unverified: boolean }
+export interface DiagramData { segments: Segment[]; markers: Marker[]; total: number; maxDepth: number; above: number; unverified: boolean }
 
 const ROD_COLORS: Record<string, string> = { '4.6': '#2f6fdd', '3': '#2a9d8f', '2.3': '#7b5ea7', '1.7': '#d98e04', '1': '#6c8a2b', '0.8': '#b5651d', '0.5': '#6b7280' }
 const EQ_COLORS: Record<EquipmentKind, string> = { piston: '#e8590c', samplingTube: '#0b7285', spt: '#c2255c', vst: '#2f9e44' }
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4
 
 /** Builds a to-scale segment list from the ACTUAL selected assembly (never from the total length alone). */
-export function buildDiagram(res: DrillingResult, cfg: EquipmentConfig, labels: { main: string; rod: string; target: string; bottom: string; penetration: string; ground: string }): DiagramData | null {
+export function buildDiagram(res: DrillingResult, _cfg: EquipmentConfig, labels: { main: string; rod: string; target: string; bottom: string; penetration: string; ground: string; top: string }): DiagramData | null {
   const sel = res.selected
   if (!res.ok || !sel) return null
   const parts: Omit<Segment, 'start' | 'end'>[] = []
   const eq = res.equipment
   const eqPart: Omit<Segment, 'start' | 'end'> = { kind: 'equip', name: eq.name, length: eq.physicalLength, color: EQ_COLORS[res.kind], note: `E=${r4(eq.effectiveContribution)}` }
   if (eq.position === 'above') parts.push(eqPart)
-  if (sel.extension > 0) parts.push({ kind: 'main', name: labels.main, length: sel.extension, color: '#7048e8', note: `M of ${cfg.mainRod.length}` })
+  const stick = res.stickUp ?? 0
+  parts.push({ kind: 'main', name: labels.main, length: r4(sel.extension + stick), color: '#7048e8', note: `M=${r4(sel.extension)} in hole · ${r4(stick)} above` })
   const rods: Omit<Segment, 'start' | 'end'>[] = []
   for (const it of sel.items) for (let i = 0; i < it.qty; i++) rods.push({ kind: 'rod', name: `${labels.rod} ${it.length}`, length: it.length, color: ROD_COLORS[String(it.length)] ?? '#566a86', note: '' })
   if (eq.position === 'within' && rods.length) { parts.push(rods[0], eqPart, ...rods.slice(1)) } else parts.push(...rods)
   if (eq.position === 'below' || (eq.position === 'within' && !rods.length)) parts.push(eqPart)
-  let pos = 0
+  const above = r4(stick + (eq.position === 'above' ? eq.physicalLength : 0))
+  let pos = -above
   const segments: Segment[] = parts.map((p) => { const s = { ...p, start: r4(pos), end: r4(pos + p.length) }; pos = s.end; return s })
   const ph = res.depths.platformHeight
   const markers: Marker[] = []
+  if (above > 0) markers.push({ label: labels.top, depth: 0, color: '#0b7285' })
   if (ph > 0) markers.push({ label: labels.ground, depth: ph, color: '#0b7285' })
   if (res.depths.penetration != null) {
     markers.push({ label: labels.bottom, depth: r4(res.depths.boreholeBottom! + ph), color: '#e8590c' })
     markers.push({ label: labels.penetration, depth: r4(res.depths.penetration + ph), color: '#c2255c' })
   }
   markers.push({ label: `${labels.target} = ${r4(res.depths.calculationDepth)} m`, depth: res.depths.calculationDepth, color: '#e03131' })
-  return { segments, markers, total: pos, maxDepth: Math.max(pos, ...markers.map((m) => m.depth)), unverified: !eq.verified }
+  return { segments, markers, total: pos, maxDepth: Math.max(pos, ...markers.map((m) => m.depth)), above, unverified: !eq.verified }
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
@@ -40,8 +43,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function diagramSvg(d: DiagramData, theme: 'light' | 'dark', pxPerM: number): string {
   const c = theme === 'dark' ? { bg: '#151c28', fg: '#e6ebf5', mut: '#98a4bb', grid: '#2b3750', edge: '#0e131c' } : { bg: '#ffffff', fg: '#172033', mut: '#5b6678', grid: '#d6dce6', edge: '#ffffff' }
   const top = 36, left = 64, colX = 80, colW = 96, W = 520
-  const H = top + d.maxDepth * pxPerM + 40
-  const y = (m: number) => top + m * pxPerM
+  const H = top + (d.above + d.maxDepth) * pxPerM + 40
+  const y = (m: number) => top + (m + d.above) * pxPerM
   const out: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Arial, sans-serif" font-size="12">`,
     `<rect width="${W}" height="${H}" fill="${c.bg}"/>`]
   const step = pxPerM >= 40 ? 0.5 : pxPerM >= 14 ? 1 : pxPerM >= 7 ? 2 : 5

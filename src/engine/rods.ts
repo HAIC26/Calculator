@@ -25,7 +25,8 @@ export interface RodAssembly {
 export type PriorityKey = 'extension' | 'sections' | 'preferred'
 export const DEFAULT_PRIORITIES: PriorityKey[] = ['extension', 'sections', 'preferred']
 
-export interface MainRodSpec { length: number; minExtension: number }
+/** required !== false  => the Main Rod must ALWAYS be used (extension M > 0, at least minExtension). */
+export interface MainRodSpec { length: number; minExtension: number; required?: boolean }
 
 /** Evaluate one given selection of rods against R. Pure physical-validity check. */
 export function evaluateRods(requiredLength: number, items: RodItem[], rods: RodType[], main: MainRodSpec): RodAssembly {
@@ -78,10 +79,9 @@ export interface SearchResult {
 
 const keyOf = (a: RodAssembly) => a.items.map((i) => `${i.length}x${i.qty}`).sort().join('|')
 
+/** Preference score (higher = better) = minus the number of rod sections that are NOT preferred sizes. */
 function prefScore(a: RodAssembly, rods: RodType[]): number {
-  if (a.sections === 0) return 0
-  const pref = a.items.reduce((s, i) => s + (rods.find((r) => r.id === i.rodId)?.preferred ? i.qty : 0), 0)
-  return pref / a.sections
+  return -a.items.reduce((s, i) => s + (rods.find((r) => r.id === i.rodId)?.preferred ? 0 : i.qty), 0)
 }
 
 function comparator(order: PriorityKey[], rods: RodType[]) {
@@ -93,15 +93,21 @@ function comparator(order: PriorityKey[], rods: RodType[]) {
       else d = prefScore(b, rods) - prefScore(a, rods)
       if (Math.abs(d) > 1e-9) return d
     }
-    return b.rodTotal - a.rodTotal // deterministic final tie-break: longer rod total first
+    return b.rodTotal - a.rodTotal // deterministic final tie-break
   }
 }
 
-/** Enumerate every valid rod multiset with  R-Mmax <= sum <= R-Mmin, then rank. */
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
+const MAX_STATES = 120000
+
+/**
+ * Exact search by dynamic programming (bounded knapsack over integer length units).
+ * For every reachable rod total S in [R - Mmax, R - Mmin] it finds the best rod multiset for a priority order
+ * (sections / preferred sizes), honouring inventory limits and only enabled rods. Then S (i.e. the Main Rod
+ * extension M = R - S) is ranked by the configured priorities. No candidate cap, no truncation.
+ */
 export function searchRods(opt: SearchOptions): SearchResult {
   const { requiredLength, main } = opt
-  const maxSections = opt.maxSections ?? 30
-  const maxCand = opt.maxCandidates ?? 40000
   const failure: Issue[] = []
   let rods = opt.rods.filter((r) => r.enabled && r.length > 0)
   if (opt.onlyLength != null) rods = rods.filter((r) => toU(r.length) === toU(opt.onlyLength!))
@@ -110,71 +116,63 @@ export function searchRods(opt: SearchOptions): SearchResult {
   const Ru = toU(requiredLength)
   const hi = Ru - toU(main.minExtension)
   const lo = Math.max(0, Ru - toU(main.length))
-  if (!(requiredLength >= 0) || hi < 0) {
-    return { recommended: null, alternatives: [], candidateCount: 0, truncated: false, failure: [{ code: 'INVALID_REQUIRED_LENGTH', severity: 'error', params: { required: requiredLength } }] }
-  }
+  const empty = (f: Issue[]): SearchResult => ({ recommended: null, alternatives: [], candidateCount: 0, truncated: false, failure: f })
+  if (!(requiredLength >= 0) || hi < 0 || lo > hi) return empty([{ code: 'INVALID_REQUIRED_LENGTH', severity: 'error', params: { required: requiredLength } }])
 
   const lens = rods.map((r) => toU(r.length))
+  const g = lens.reduce((a, b) => gcd(a, b), 0) || 1
+  const n = Math.floor(hi / g)
+  if (n > MAX_STATES) return empty([{ code: 'SEARCH_TOO_FINE', severity: 'error', params: { step: fromU(g) } }])
   const caps = rods.map((r) => (r.maxQty != null ? r.maxQty : Infinity))
-  const memo = new Map<number, boolean>() // key idx*K + remaining  -> feasible window hit
-  const width = hi - lo
-  const feasible = (idx: number, rem: number): boolean => {
-    // can rods idx.. reach a sum s with rem-width <= s <= rem ?
-    if (rem >= 0 && rem - width <= 0) return true // empty selection works
-    if (idx >= lens.length) return false
-    const k = rem * 1024 + idx
-    const hit = memo.get(k)
-    if (hit !== undefined) return hit
-    let ok = false
-    const maxC = Math.min(caps[idx], Math.floor(rem / lens[idx]))
-    for (let c = 0; c <= maxC && !ok; c++) ok = feasible(idx + 1, rem - c * lens[idx])
-    memo.set(k, ok)
-    return ok
-  }
+  const isPref = rods.map((r) => !!r.preferred)
 
-  const found: RodAssembly[] = []
-  let truncated = false
-  const counts = new Array(lens.length).fill(0)
-  const rec = (idx: number, sum: number, sections: number) => {
-    if (found.length >= maxCand) { truncated = true; return }
-    if (idx === lens.length) {
-      if (sum >= lo && sum <= hi) {
-        const items: RodItem[] = rods.map((r, i) => ({ rodId: r.id, name: r.name, length: r.length, qty: counts[i] })).filter((i) => i.qty > 0)
-        found.push(evaluateRods(requiredLength, items, opt.rods, main))
+  type Cell = { cost: number[]; counts: number[] }
+  const solve = (order: PriorityKey[]): Cell[] => {
+    const crit = order.filter((k) => k !== 'extension') // additive criteria, lexicographic
+    const unit = (i: number) => crit.map((k) => (k === 'sections' ? 1 : isPref[i] ? 0 : 1))
+    const less = (a: number[], b: number[]) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k]; return false }
+    let best: (Cell | null)[] = new Array(n + 1).fill(null)
+    best[0] = { cost: crit.map(() => 0), counts: new Array(lens.length).fill(0) }
+    for (let i = 0; i < lens.length; i++) {
+      const step = lens[i] / g, u = unit(i)
+      const next: (Cell | null)[] = best.map((c) => c)
+      for (let s = 0; s <= n; s++) {
+        const base = best[s]
+        if (!base) continue
+        for (let c = 1; c <= caps[i]; c++) {
+          const t = s + c * step
+          if (t > n) break
+          const cost = base.cost.map((v, k) => v + c * u[k])
+          const cur = next[t]
+          if (!cur || less(cost, cur.cost)) { const counts = base.counts.slice(); counts[i] += c; next[t] = { cost, counts } }
+        }
       }
-      return
+      best = next
     }
-    const maxC = Math.min(caps[idx], Math.floor((hi - sum) / lens[idx]), maxSections - sections)
-    for (let c = maxC; c >= 0; c--) {
-      const ns = sum + c * lens[idx]
-      if (!feasible(idx + 1, hi - ns)) continue
-      counts[idx] = c
-      rec(idx + 1, ns, sections + c)
-      counts[idx] = 0
-    }
+    const out: Cell[] = []
+    for (let s = Math.ceil(lo / g); s <= n; s++) { const c = best[s]; if (c) out.push(c) }
+    return out
   }
-  if (feasible(0, hi)) rec(0, 0, 0)
+  const build = (c: Cell) => evaluateRods(requiredLength, rods.map((r, i) => ({ rodId: r.id, name: r.name, length: r.length, qty: c.counts[i] })).filter((i) => i.qty > 0), opt.rods, main)
 
-  const valid = found.filter((a) => a.status === 'VALID')
-  if (valid.length === 0) {
+  const prio = opt.priorities ?? DEFAULT_PRIORITIES
+  const ordA = prio, ordB: PriorityKey[] = ['sections', 'extension', 'preferred'], ordC: PriorityKey[] = ['preferred', 'extension', 'sections']
+  const pool = new Map<string, RodAssembly>()
+  const add = (cells: Cell[]) => { for (const c of cells) { const a = build(c); if (a.status === 'VALID') pool.set(keyOf(a), a) } }
+  const mainCells = solve(ordA); add(mainCells); add(solve(ordB)); add(solve(ordC))
+  const all = [...pool.values()]
+
+  if (all.length === 0) {
     if (rods.length === 0) failure.push({ code: 'NO_RODS_ENABLED', severity: 'error' })
     failure.push({ code: 'NO_COMBINATION', severity: 'error', params: { required: requiredLength, min: fromU(lo), max: fromU(hi), lengths: rods.map((r) => r.length).join(', ') || '—', mainRod: main.length } })
     failure.push({ code: 'SUGGEST_ADD_ROD', severity: 'info' }, { code: 'SUGGEST_ENABLE_RODS', severity: 'info' }, { code: 'SUGGEST_CHECK_MAIN_ROD', severity: 'info' })
-    return { recommended: null, alternatives: [], candidateCount: 0, truncated, failure }
+    return empty(failure)
   }
-
-  const prio = opt.priorities ?? DEFAULT_PRIORITIES
-  const best = [...valid].sort(comparator(prio, opt.rods))[0]
+  const best = [...all].sort(comparator(ordA, opt.rods))[0]
   const used = new Set([keyOf(best)])
-  const pick = (order: PriorityKey[]) => {
-    const cand = [...valid].sort(comparator(order, opt.rods)).find((a) => !used.has(keyOf(a)))
-    if (cand) used.add(keyOf(cand))
-    return cand
-  }
+  const pick = (order: PriorityKey[]) => { const c = [...all].sort(comparator(order, opt.rods)).find((a) => !used.has(keyOf(a))); if (c) used.add(keyOf(c)); return c }
   const alternatives: SearchResult['alternatives'] = []
-  const a1 = pick(['sections', 'extension', 'preferred'])
-  if (a1) alternatives.push({ label: 'ALT1', assembly: a1 })
-  const a2 = pick(['preferred', 'extension', 'sections'])
-  if (a2) alternatives.push({ label: 'ALT2', assembly: a2 })
-  return { recommended: best, alternatives, candidateCount: valid.length, truncated, failure: [] }
+  const a1 = pick(ordB); if (a1) alternatives.push({ label: 'ALT1', assembly: a1 })
+  const a2 = pick(ordC); if (a2) alternatives.push({ label: 'ALT2', assembly: a2 })
+  return { recommended: best, alternatives, candidateCount: mainCells.length, truncated: false, failure: [] }
 }
