@@ -75,6 +75,11 @@ export function Settings({ section }: { section: 'theme' | 'language' | 'general
 }
 
 const ROLES: Role[] = ['admin', 'manager', 'member', 'viewer']
+/** Shows an error message with any URL turned into a clickable link (e.g. the Firestore "create index" link). */
+function ErrorText({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/\S+)/g)
+  return <>{parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer" style={{ fontWeight: 700, textDecoration: 'underline', color: 'inherit' }}>{p.length > 60 ? 'Open link / Mở liên kết' : p}</a> : p))}</>
+}
 export function Account() {
   const { t } = useI18n(); const { user, memberships, refreshMemberships, sync, syncStatus, lastError, uid, bump, pending, conflicts } = useApp()
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [info, setInfo] = useState('')
@@ -93,7 +98,7 @@ export function Account() {
             <Button onClick={async () => { const n = await importFromLocalProfile(user.uid); setInfo(`${n} ${t('acc.importDone')}`); bump(); sync() }}>{t('acc.importLocal')}</Button>
             <Button onClick={() => signOut(fbAuth())}>{t('acc.signOut')}</Button><span className="muted">{info}</span></div>
           <div className="muted" style={{ marginTop: 6 }}>pending: {pending} · conflicts: {conflicts}</div></>}
-      {err && <div className="note error">{err}</div>}{lastError && <div className="note error">{lastError}</div>}
+      {err && <div className="note error"><ErrorText text={err} /></div>}{lastError && <div className="note error"><ErrorText text={lastError} /></div>}
     </Card>
     {user && <Card title={t('org.title')}>
       <div className="row"><input placeholder={t('org.name')} value={orgName} onChange={(e) => setOrgName(e.target.value)} style={{ maxWidth: 280 }} /><Button variant="primary" disabled={!orgName.trim()} onClick={async () => { try { await createOrganization(user.uid, orgName.trim()); setOrgName(''); await refreshMemberships() } catch (e) { setErr((e as Error).message) } }}>{t('org.create')}</Button></div>
