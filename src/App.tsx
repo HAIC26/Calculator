@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { I18nProvider, useI18n } from './i18n'
 import { AppProvider, useApp } from './AppState'
 import { NavProvider, useNav, touchRecent } from './nav'
@@ -12,9 +12,12 @@ function Shell() {
   const { nav, go } = useNav()
   const { syncStatus, memberships, orgId, setOrgId, role, theme, setTheme, uid, user, pending } = useApp()
   const [showConflicts, setShowConflicts] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [])
+  useEffect(() => { document.body.style.overflow = menuOpen ? 'hidden' : '' }, [menuOpen])
   const item = (route: string, label: string, tab?: string, disabled = false) => (
     <button key={route + (tab ?? '')} className={`navitem ${nav.route === route && (tab ? nav.tab === tab : true) ? 'active' : ''} ${disabled ? 'disabled' : ''}`} disabled={disabled}
-      onClick={() => { if (route.startsWith('module:')) touchRecent(route.slice(7)); go(route, tab) }}>{label}</button>)
+      onClick={() => { if (route.startsWith('module:')) touchRecent(route.slice(7)); go(route, tab); setMenuOpen(false) }}>{label}</button>)
   const mod = MODULES.find((m) => `module:${m.id}` === nav.route)
   let page = <Dashboard />
   if (mod?.component) { const C = mod.component; page = <C /> }
@@ -28,7 +31,8 @@ function Shell() {
   else if (nav.route === 'account') page = <Account />
   const pill = syncStatus === 'synced' ? 'ok' : syncStatus === 'failed' || syncStatus === 'conflict' ? 'bad' : syncStatus === 'offline' || syncStatus === 'waiting' ? 'warn' : 'info'
   return (<div className="shell" key={uid}>
-    <nav className="sidebar" aria-label="main">
+    {menuOpen && <div className="backdrop" onClick={() => setMenuOpen(false)} />}
+    <nav className={`sidebar ${menuOpen ? 'open' : ''}`} aria-label="main">
       <div className="brand">HAIC <span>ENGINEERING</span> CALCULATOR</div>
       <div className="navhead">{t('nav.dashboard')}</div>{item('dashboard', t('nav.overview'))}
       <div className="navhead">{t('nav.modules')}</div>{MODULES.map((m) => item(`module:${m.id}`, t(m.nameKey), undefined, !m.enabled))}
@@ -37,11 +41,13 @@ function Shell() {
     </nav>
     <div className="main">
       <header className="topbar">
+        <button className="btn menu-btn" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu" aria-expanded={menuOpen}>☰</button>
+        <span className="topbrand">HAIC <span>CALC</span></span>
         <select value={orgId ?? ''} onChange={(e) => setOrgId(e.target.value || null)} style={{ width: 'auto' }} aria-label={t('common.workspace')}>
           <option value="">{t('common.personal')}</option>{memberships.map((m) => <option key={m.orgId} value={m.orgId}>{m.orgName}</option>)}</select>
-        {orgId && <span className="badge info">{t(`role.${role}`)}</span>}{role === 'viewer' && <span className="muted">{t('org.viewerReadOnly')}</span>}
+        {orgId && <span className="badge info role-badge">{t(`role.${role}`)}</span>}{role === 'viewer' && <span className="muted viewer-note">{t('org.viewerReadOnly')}</span>}
         <span className="grow" />
-        <button className={`badge syncpill ${pill}`} onClick={() => (syncStatus === 'conflict' ? setShowConflicts(true) : go('account'))} title={user?.email ?? ''}>● {t(`sync.${syncStatus}`)}{pending > 0 ? ` (${pending})` : ''}</button>
+        <button className={`badge syncpill ${pill}`} onClick={() => { setMenuOpen(false); syncStatus === 'conflict' ? setShowConflicts(true) : go('account') }} title={user?.email ?? ''}>● {t(`sync.${syncStatus}`)}{pending > 0 ? ` (${pending})` : ''}</button>
         <button className="btn small" onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>{lang === 'en' ? 'VI' : 'EN'}</button>
         <button className="btn small" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="theme">{theme === 'dark' ? '☀' : '☾'}</button>
       </header>

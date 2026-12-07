@@ -48,7 +48,7 @@ export default function UnitConverter() {
           <Field label={t('unit.category')}><Select value={cat} onChange={(e) => changeCat(e.target.value)}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{t(`cat.${c.id}`)}</option>)}</Select></Field>
           <Field label={t('unit.value')}><NumInput value={value} onChange={setValue} onBlur={logHistory} aria-label={t('unit.value')} /></Field>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 12, alignItems: 'end', marginTop: 12 }}>
+        <div className="unit-row">
           <Field label={t('unit.from')}><Select value={from} onChange={(e) => setFrom(e.target.value)}>{category.units.map((u) => <option key={u.id}>{u.id}</option>)}</Select></Field>
           <Button className="big" variant="primary" onClick={reverse} title={t('unit.reverse')} aria-label={t('unit.reverse')}>⇄</Button>
           <Field label={t('unit.to')}><Select value={to} onChange={(e) => setTo(e.target.value)}>{category.units.map((u) => <option key={u.id}>{u.id}</option>)}</Select></Field>

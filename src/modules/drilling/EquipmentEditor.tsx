@@ -73,7 +73,7 @@ export default function EquipmentEditor() {
   }
 
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'minmax(220px,260px) 1fr', alignItems: 'start' }}>
+    <div className="grid eq-layout">
       <Card title={t('eq.configs')} right={<Button small variant="primary" onClick={create} disabled={!canWrite}>+</Button>}>
         {configs.map((x) => <button key={x.id} className={`navitem ${x.id === selId ? 'active' : ''}`} onClick={() => setSelId(x.id)}>{x.name}{x.isDefault ? ' ★' : ''}<div style={{ fontSize: 11, opacity: .7 }}>{x.projectId ? projects.find((p) => p.id === x.projectId)?.name : t('eq.general')}</div></button>)}
       </Card>

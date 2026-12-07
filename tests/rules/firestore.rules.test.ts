@@ -37,6 +37,22 @@ describe('personal workspace', () => {
   it('cannot create a doc owned by someone else', async () => { await assertFails(setDoc(doc(as('bob'), 'projects', 'x1'), rec('x1', 'alice', null))) })
 })
 
+describe('sync transaction (read-before-create)', () => {
+  it('reading a not-yet-existing doc succeeds when signed in (needed by the sync transaction), denied when signed out', async () => {
+    await assertSucceeds(getDoc(doc(as('alice'), 'projects', 'does-not-exist')))
+    await assertSucceeds(getDoc(doc(as('alice'), 'calculationRecords', 'does-not-exist')))
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'projects', 'does-not-exist')))
+  })
+  it('but reading an EXISTING doc of someone else is still denied', async () => { await assertFails(getDoc(doc(as('bob'), 'projects', 'pA'))) })
+  it('a transaction can create a personal doc and a company doc (owner)', async () => {
+    const { runTransaction } = await import('firebase/firestore')
+    const db = as('alice')
+    await assertSucceeds(runTransaction(db, async (tx) => { const r = doc(db, 'projects', 'tx1'); await tx.get(r); tx.set(r, rec('tx1', 'alice', null)) }))
+    const db2 = as('owner1')
+    await assertSucceeds(runTransaction(db2, async (tx) => { const r = doc(db2, 'equipmentConfigurations', 'tx2'); await tx.get(r); tx.set(r, rec('tx2', 'owner1', 'orgA')) }))
+  })
+})
+
 describe('company workspace', () => {
   it('2. members read only their own organization', async () => {
     await assertSucceeds(getDoc(doc(as('mem1'), 'projects', 'cA')))

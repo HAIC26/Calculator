@@ -81,6 +81,9 @@ service cloud.firestore {
         && request.resource.data.createdAtMs == resource.data.createdAtMs;
     }
     function canRead(d)   { return signedIn() && (personal(d) || (d.orgId is string && isMember(d.orgId))); }
+    // A client "get" of a document that does not exist yet (the sync transaction checks this before creating it)
+    // has resource == null. It must not fail on resource.data. Existing documents still go through canRead.
+    function canGet()     { return signedIn() && (resource == null || canRead(resource.data)); }
     function canCreate(d) { return signedIn() && validShape(d) && d.ownerId == uid()
                               && (d.orgId == null || hasRole(d.orgId, ['owner', 'admin', 'manager', 'member'])); }
     function canUpdate()  { return signedIn() && validShape(request.resource.data) && immutableKeys()
@@ -88,12 +91,12 @@ service cloud.firestore {
                               && (personal(resource.data) || hasRole(resource.data.orgId, ['owner', 'admin', 'manager', 'member'])); }
     function canDelete()  { return signedIn() && (personal(resource.data) || hasRole(resource.data.orgId, ['owner', 'admin', 'manager'])); }
 
-    match /projects/{id}               { allow read: if canRead(resource.data); allow create: if canCreate(request.resource.data) && id == request.resource.data.id; allow update: if canUpdate(); allow delete: if canDelete(); }
-    match /equipmentConfigurations/{id} { allow read: if canRead(resource.data); allow create: if canCreate(request.resource.data) && id == request.resource.data.id; allow update: if canUpdate(); allow delete: if canDelete(); }
-    match /calculationTemplates/{id}   { allow read: if canRead(resource.data); allow create: if canCreate(request.resource.data) && id == request.resource.data.id; allow update: if canUpdate(); allow delete: if canDelete(); }
+    match /projects/{id}               { allow get: if canGet(); allow list: if canRead(resource.data); allow create: if canCreate(request.resource.data) && id == request.resource.data.id; allow update: if canUpdate(); allow delete: if canDelete(); }
+    match /equipmentConfigurations/{id} { allow get: if canGet(); allow list: if canRead(resource.data); allow create: if canCreate(request.resource.data) && id == request.resource.data.id; allow update: if canUpdate(); allow delete: if canDelete(); }
+    match /calculationTemplates/{id}   { allow get: if canGet(); allow list: if canRead(resource.data); allow create: if canCreate(request.resource.data) && id == request.resource.data.id; allow update: if canUpdate(); allow delete: if canDelete(); }
     // calculation records keep an IMMUTABLE snapshot: snapshot/input/result cannot be altered after creation
     match /calculationRecords/{id} {
-      allow read: if canRead(resource.data);
+      allow get: if canGet(); allow list: if canRead(resource.data);
       allow create: if canCreate(request.resource.data) && id == request.resource.data.id;
       allow update: if canUpdate()
         && request.resource.data.snapshot == resource.data.snapshot

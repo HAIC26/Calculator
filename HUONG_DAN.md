@@ -105,6 +105,8 @@ npm run test:rules
 ```
 Lệnh này tải emulator Firestore (cần mạng, Java) và chạy `tests/rules/firestore.rules.test.ts`, gồm các ca: người dùng A không đọc/ghi được dữ liệu cá nhân của B; thành viên chỉ truy cập công ty của mình; Viewer không ghi được; Admin công ty B không sửa được công ty A; không tự nâng quyền; không chiếm quyền sở hữu công ty có sẵn; snapshot bản ghi tính toán bất biến. Nếu có ca nào **không đạt**, đừng đưa vào dùng thật và gửi kết quả cho em để sửa rules.
 
+> **Cập nhật rules:** mỗi khi file `firestore.rules` thay đổi (bản 2.2.2 sửa lỗi "Missing or insufficient permissions" khi đồng bộ), phải dán lại toàn bộ vào Firebase Console → Firestore → **Rules** → **Publish**, rồi bấm *Đồng bộ ngay* trong app.
+
 ## 7. Danh sách kiểm tra sau khi triển khai (10 bài nghiệm thu)
 
 1. Hai tài khoản email khác nhau: A không thấy dữ liệu cá nhân của B.
@@ -147,3 +149,9 @@ Mỗi module là một thư mục trong `src/modules/<tên>/` + một dòng tron
 - Không dùng Cloud Functions hay dịch vụ trả phí nào, nên mọi thao tác thêm thành viên làm bằng *mã người dùng* (không gửi email mời).
 - Xóa dữ liệu là "xóa mềm" (đánh dấu) để các thiết bị khác nhận được thay đổi.
 - Trình duyệt có thể tự dọn IndexedDB khi máy cạn bộ nhớ: hãy sao lưu JSON định kỳ.
+
+## Phụ lục – Giao diện điện thoại (v2.3.0)
+- Màn hình ≤ 1000 px: menu trái thành ngăn kéo trượt, mở bằng nút ☰ ở góc trên trái; chạm vùng tối hoặc phím Esc để đóng; chọn mục xong tự đóng.
+- Thanh trên cùng gọn một hàng; form 1 cột; ô nhập 16 px (iPhone không tự phóng to); bảng và tab cuộn ngang được.
+- Máy tính/tablet ngang giữ nguyên giao diện cũ.
+- Để thấy thay đổi trên web đã đăng: đẩy bản mới lên GitHub, đợi Actions chạy xong, rồi tải lại (xoá cache PWA nếu cần).
